@@ -375,6 +375,10 @@ On current Hermes the plugin does this itself and also backs the Honcho settings
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | `contextTokens` | int | SDK default | Token budget for `context()` API calls. Also gates prefetch truncation (tokens × 4 chars) |
+| `searchTopK` | int | server default | Conclusions selected by semantic search on the current message, sent to `peer.context()` / `peer.representation()` as `search_top_k` (1-100) |
+| `maxConclusions` | int | server default | Ceiling on conclusions in the injected representation (`max_conclusions`, 1-100). Unset, Honcho fills up to its server limit: a third semantic, a third most-derived, the rest most-recent |
+| `includeMostFrequent` | bool | server default | Include the most-derived slice, which does not depend on the query (`include_most_frequent`). Set `false` with `searchTopK` equal to `maxConclusions` so every injected conclusion is query-selected |
+| `searchMaxDistance` | float | server default | Semantic distance cutoff (`search_max_distance`, 0.0-1.0). Slots it leaves empty are refilled with recent conclusions server-side |
 | `messageMaxChars` | int | `25000` | Max chars per message sent via `add_messages()`. Exceeding this triggers chunking with `[continued]` markers. Honcho cloud limit: 25k |
 
 ### Cadence (Cost Control)

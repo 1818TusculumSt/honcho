@@ -86,13 +86,20 @@ class SessionContextMixin:
             return getter(**self._target_kwargs(target)) if getter else None
         return self._normalize_card(self._authed_call("peer card fetch", _get_card))
 
+    def _retrieval_kwargs(self) -> dict[str, Any]:
+        """Configured retrieval knobs for peer.context() / peer.representation(); unset ones are omitted."""
+        cfg = getattr(self, "_config", None)
+        knobs = {name: getattr(cfg, name, None) for name in
+                 ("search_top_k", "max_conclusions", "search_max_distance", "include_most_frequent")}
+        return {name: value for name, value in knobs.items() if value is not None}
+
     def _fetch_peer_context(
         self, peer_id: str, search_query: str | None = None, *, target: str | None = None,
     ) -> dict[str, Any]:
         """Fetch representation + peer card from a peer object; when peer.context() leaves either
         empty, fall back to the dedicated representation / card getters. Raises HonchoAuthError when
         auth is dead or a 401 survives the forced refresh; the fallback chain would just repeat it."""
-        context_kwargs: dict[str, Any] = self._target_kwargs(target)
+        context_kwargs: dict[str, Any] = {**self._target_kwargs(target), **self._retrieval_kwargs()}
         if search_query is not None:
             context_kwargs["search_query"] = search_query
         peer = lambda: self._get_or_create_peer(peer_id)  # noqa: E731
@@ -105,7 +112,7 @@ class SessionContextMixin:
         card = self._normalize_card(getattr(ctx, "peer_card", None))
         if not representation:
             representation = self._guarded_authed(
-                "peer representation fetch", lambda: peer().representation(**self._target_kwargs(target)),
+                "peer representation fetch", lambda: peer().representation(**context_kwargs),
                 "", logging.DEBUG, failed % "peer.representation()", peer_id,
             ) or ""
         if not card:
@@ -148,6 +155,7 @@ class SessionContextMixin:
                 # or failed current-query lookup must not silently become generic recall.
                 ctx = self._authed_call("peer context fetch", lambda: self._get_or_create_peer(observer_peer_id).context(
                     search_query=user_message, target=target_peer_id or session.user_peer_id,
+                    **self._retrieval_kwargs(),
                 ))
                 result["representation"] = getattr(ctx, "representation", None) or getattr(ctx, "peer_representation", None) or ""
                 result["card"] = "\n".join(self._normalize_card(getattr(ctx, "peer_card", None)))

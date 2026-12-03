@@ -114,6 +114,19 @@ CONFIG_SCHEMA = ProviderConfigSchema(
                default="false", group="Recall"),
         _field("contextTokens", "Context token cap", KIND_NUMBER, "Cap on auto-injected context tokens. Blank leaves it uncapped.",
                placeholder="(uncapped)", group="Recall"),
+        _field("searchTopK", "Search top K", KIND_NUMBER,
+               "Conclusions picked by semantic search on the current message (1-100). Set equal to Max conclusions, "
+               "with Include most frequent off, so every injected conclusion is query-selected.",
+               placeholder="(server default: a third of the budget)", group="Recall"),
+        _field("maxConclusions", "Max conclusions", KIND_NUMBER,
+               "Ceiling on conclusions in the injected representation (1-100).",
+               placeholder="(server default: 100)", group="Recall"),
+        _field("includeMostFrequent", "Include most frequent", KIND_BOOL,
+               "Include the most-derived conclusions slice, which is the same for every query. Blank keeps the server default.",
+               group="Recall"),
+        _field("searchMaxDistance", "Search max distance", KIND_NUMBER,
+               "Semantic distance cutoff (0.0-1.0). Slots it leaves empty are refilled with recent conclusions (honcho#1463).",
+               placeholder="(server default)", group="Recall"),
         # The plugin reads `injection` as one object, so the panel edits the whole block rather than a nested key.
         _field("injection", "Session-start injection", KIND_JSON,
                "Pin which base-context sections the first turn injects: summary, peerRepresentation, peerCard, "

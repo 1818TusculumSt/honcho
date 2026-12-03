@@ -194,6 +194,25 @@ def _resolve_observation(mode: str, observation_obj: dict | None) -> dict:
     }
 
 
+def _bounded_int(value: Any) -> int:
+    """A retrieval count, clamped to the 1-100 range the context route accepts."""
+    return max(1, min(int(value), 100))
+
+
+def _bounded_distance(value: Any) -> float:
+    """A semantic distance cutoff, clamped to the 0.0-1.0 range the context route accepts."""
+    return max(0.0, min(float(value), 1.0))
+
+
+def _optional_flag(values: list) -> bool | None:
+    """First non-None value as bool, or None when unset so the parameter is omitted."""
+    value = _first_set(*values, default=None)
+    if isinstance(value, str):
+        value = {"true": True, "1": True, "yes": True, "on": True,
+                 "false": False, "0": False, "no": False, "off": False}.get(value.strip().lower())
+    return None if value is None else bool(value)
+
+
 class _HostLookup:
     """Host-block-over-root field lookups for one honcho.json."""
 
@@ -312,6 +331,11 @@ def _behavior_fields(look: _HostLookup, explicitly_configured: bool) -> dict[str
         "save_messages": look.pick_set("saveMessages", True),
         "write_frequency": write_frequency,
         "context_tokens": look.parsed("contextTokens", int, None),
+        # Peer-context retrieval knobs; None leaves the parameter out of the request.
+        "search_top_k": look.parsed("searchTopK", _bounded_int, None),
+        "max_conclusions": look.parsed("maxConclusions", _bounded_int, None),
+        "search_max_distance": look.parsed("searchMaxDistance", _bounded_distance, None),
+        "include_most_frequent": _optional_flag(look.vals("includeMostFrequent")),
         "dialectic_reasoning_level": look.pick("dialecticReasoningLevel") or "low",
         "dialectic_dynamic": look.flag("dialecticDynamic", default=True),
         "dialectic_max_chars": look.parsed("dialecticMaxChars", int, 600),
@@ -366,6 +390,14 @@ class HonchoClientConfig:
     save_messages: bool = True
     write_frequency: str | int = "async"  # "async" | "turn" | "session" | every-N-turns int
     context_tokens: int | None = None  # prefetch budget; None = uncapped
+    # Peer-context retrieval knobs, forwarded to peer.context() / peer.representation().
+    # None omits the parameter, so Honcho's server-side split applies (a third semantic,
+    # a third most-derived, the rest most-recent). searchTopK == maxConclusions with
+    # includeMostFrequent false makes every injected conclusion query-selected.
+    search_top_k: int | None = None
+    max_conclusions: int | None = None
+    search_max_distance: float | None = None
+    include_most_frequent: bool | None = None
     # Dialectic (peer.chat) settings
     dialectic_reasoning_level: str = "low"  # minimal | low | medium | high | max
     dialectic_dynamic: bool = True  # model may override the level via honcho_reasoning
